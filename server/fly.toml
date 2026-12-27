@@ -1,35 +1,37 @@
-# Settings for hosting the server on Fly.io.
-app = "find-car-owner"
-primary_region = "fra" # Frankfurt, a short hop from Egypt
+# fly.toml app configuration file generated for find-car-owner on 2026-12-27T08:53:33Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
 
+app = 'find-car-owner'
+primary_region = 'fra'
+
+[build]
 [env]
-  PORT = "3000"
-  # This address goes inside every QR code. Set your own domain before printing any.
-  PUBLIC_URL = "https://find-car-owner.fly.dev"
-  DB_PATH = "/data/app.db"
-  # Fly.io adds its own address after the visitor's, so two steps back is the visitor.
-  TRUST_PROXY = "2"
+  DB_PATH = '/data/app.db'
+  PORT = '3000'
+  PUBLIC_URL = 'https://find-car-owner.fly.dev'
+  TRUST_PROXY = '2'
 
-# The permanent disk that holds the database.
 [[mounts]]
-  source = "data"
-  destination = "/data"
-  initial_size = "1gb"
-  snapshot_retention = 14 # days of automatic daily backups
+  source = 'data'
+  destination = '/data'
+  initial_size = '1gb'
+  snapshot_retention = 14
 
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = "off"
+  auto_stop_machines = 'off'
   min_machines_running = 1
 
   [[http_service.checks]]
-    method = "GET"
-    path = "/health"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "10s"
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '10s'
+    method = 'GET'
+    path = '/health'
 
 [[vm]]
-  size = "shared-cpu-1x"
-  memory = "512mb"
+  size = 'shared-cpu-1x'
+  memory = '512mb'
