@@ -1,0 +1,13 @@
+# Installed packages: "npm install" brings them back
+node_modules/
+
+# The database holds owners' names, phone numbers and passwords (hashed)
+*.db
+*.db-shm
+*.db-wal
+
+# Private settings and keys
+.env
+.env.*
+*service-account*.json
+.claude/settings.local.json
