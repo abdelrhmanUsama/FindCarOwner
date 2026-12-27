@@ -31,26 +31,28 @@ Update this section as things change.
 | Printing the QR sticker from a phone | Written; not tested on a phone |
 | Phone notifications | Written; not tested. Needs a real build and Firebase |
 | Code on GitHub | https://github.com/abdelrhmanUsama/FindCarOwner, branch `main` |
-| Server on Fly.io | Files ready and pushed; **not deployed yet**. The Docker build is untested |
+| Server on Fly.io | Deployed from the Fly.io website; https://find-car-owner.fly.dev answers. One machine and the `data` volume: not confirmed |
+| Home page (`/`) and the app in the browser (`/app`) | Written; tested in Chrome on the PC; not deployed yet |
+| "Get the Android app" button | Written; shows "coming soon" until `ANDROID_APP_URL` is set in `server/fly.toml` |
 | Android build (EAS) | Never run. No Expo project ID in `app.json` yet |
 | iPhone | Never tested |
 
 ### Next steps, in order
 
-1. Deploy the server (see "Hosting"), then check that `https://find-car-owner.fly.dev/health`
-   shows `ok`.
+1. Deploy the home page and web app (see "Hosting"). Check that `https://find-car-owner.fly.dev/health`
+   shows `ok`, and that Fly.io has one machine and one volume named `data`.
 2. Buy a domain, connect it to Fly.io, and set it as `PUBLIC_URL` in `server/fly.toml`.
    Do this **before any QR code is printed**.
 3. Put the online address in `app/eas.json` (the `production` profile has none yet), and
    test a scan over mobile data.
 4. Add `expo-updates`, so most app changes reach phones without a new build. Do this
    before the first real build.
-5. Set up Firebase notifications and build the Android app (steps in `README.md`).
+5. Set up Firebase notifications and build the Android app (steps in `README.md`). Then set
+   `ANDROID_APP_URL` in `server/fly.toml` to its download or Google Play link.
 
 ### Known gaps
 
 - No password reset (needs an email service) and no email verification.
-- No home page: `/` on the server shows "Cannot GET /".
 - The owner said they had "some enhancements" in mind. Only the keyboard one was named.
 
 ## Layout
@@ -73,8 +75,9 @@ server/                 API, database and scan page: Node 22, Express 5, plain J
   src/app.js            All routes
   src/db.js             Database tables (created on start)
   src/issues.js         The predefined issues; the only place to edit them
-  src/pages.js          HTML of the scan page
+  src/pages.js          HTML of the home page and scan page
   src/auth.js  src/push.js
+  web/                  The app built for browsers. Generated and committed; never edit by hand
   test/app.test.js      Tests
   data/app.db           Local database: real personal data, never commit it
   Dockerfile  fly.toml  Hosting on Fly.io
@@ -86,6 +89,7 @@ server/                 API, database and scan page: Node 22, Express 5, plain J
 npm --prefix server run dev      # server on port 3000, restarts on changes
 npm --prefix app start           # app; add  -- --clear  after changing packages
 npm --prefix server test         # server tests
+npm --prefix app run build:web   # rebuild server/web; run after every app change, then commit it
 npm --prefix app run lint        # app lint
 npx --prefix app tsc --noEmit -p app   # app type check
 ```
@@ -99,6 +103,8 @@ for app changes.
   PC running Expo, on port 3000.
 - **QR code:** holds `PUBLIC_URL/c/<code>`, where the code is random. Without
   `PUBLIC_URL` (local use) it holds the PC's address, so it only works on that Wi-Fi.
+- **App in the browser:** the server hosts `server/web` at `/app` (`baseUrl` in `app.json`). It
+  always calls the address it was opened from, and has no phone notifications.
 - **Scan page:** `GET /c/:code` shows the issues and `POST /c/:code` saves a report. It uses
   no JavaScript and has a strict Content-Security-Policy.
 - **Repeats and limits:** the same issue for the same car within 5 minutes doesn't alert

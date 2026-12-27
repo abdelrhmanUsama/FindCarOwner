@@ -1,12 +1,17 @@
+import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import QRCode from 'qrcode';
 import { checkPassword, hashPassword, hashToken, newCarCode, newToken } from './auth.js';
 import { findIssue } from './issues.js';
-import { messagePage, scanPage } from './pages.js';
+import { homePage, messagePage, scanPage } from './pages.js';
 
 // Repeat reports of the same issue inside this window do not alert the owner again.
 const REPEAT_WINDOW_MS = 5 * 60 * 1000;
+
+// The owner's app as a website. Made by "npm --prefix app run build:web".
+const WEB_APP_DIR = fileURLToPath(new URL('../web', import.meta.url));
 
 class HttpError extends Error {
   constructor(status, message) {
@@ -34,7 +39,7 @@ function readPassword(body) {
  * @param publicUrl address put inside QR codes, e.g. https://example.com.
  *   When empty (local development) the address of the request is used.
  */
-export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, reportLimit = 10, authLimit = 20 }) {
+export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androidAppUrl = '', reportLimit = 10, authLimit = 20 }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
@@ -48,9 +53,9 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, report
     res.send('ok');
   });
 
-  // ---------- Pages for the person who scans the QR code ----------
+  // ---------- Web pages: the home page, and the pages for the person who scans the QR code ----------
 
-  app.use('/c', (req, res, next) => {
+  const pageHeaders = (req, res, next) => {
     res.set({
       'Content-Security-Policy':
         "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
@@ -58,6 +63,32 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, report
       'Referrer-Policy': 'no-referrer',
     });
     next();
+  };
+
+  app.get('/', pageHeaders, (req, res) => res.send(homePage(androidAppUrl)));
+
+  app.use('/c', pageHeaders);
+
+  // ---------- The owner's app in the browser ----------
+
+  app.use('/app', (req, res, next) => {
+    res.set({
+      'Content-Security-Policy':
+        "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+        "font-src 'self' data:; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    next();
+  });
+  // These file names change whenever their content does, so browsers may keep them.
+  app.use('/app/_expo/static', express.static(`${WEB_APP_DIR}/_expo/static`, { immutable: true, maxAge: '1y', index: false }));
+  app.use('/app', express.static(WEB_APP_DIR, { index: false, redirect: false }));
+  // Every screen is the same file; the app reads the address and shows the right one.
+  app.get('/app{/*screen}', (req, res, next) => {
+    if (extname(req.path)) return res.status(404).send(messagePage('Page not found', 'Check the address and try again.'));
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile('index.html', { root: WEB_APP_DIR }, (error) => error && next(error));
   });
 
   function loadScannedCar(req, res, next) {

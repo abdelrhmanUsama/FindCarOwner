@@ -43,7 +43,8 @@
     ],
     "scheme": "findthecarowner",
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/app"
     }
   }
 }

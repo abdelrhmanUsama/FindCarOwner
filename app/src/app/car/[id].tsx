@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
 import type { CarDetails } from '@/api';
@@ -49,7 +49,7 @@ export default function CarScreen() {
         <Plate>{car.plate}</Plate>
       </View>
       <Button title="Save QR code as image" onPress={save} busy={saving} />
-      {saved && <Note>Saved. Look for it in your photos.</Note>}
+      {saved && <Note>{Platform.OS === 'web' ? 'Saved. Look for it in your downloads.' : 'Saved. Look for it in your photos.'}</Note>}
       <Button title="Print or save as PDF" kind="secondary" onPress={() => printQr(car).catch(showError)} />
       <Note>Print it and place it where it can be scanned from outside the car.</Note>
 

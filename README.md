@@ -48,6 +48,16 @@ and stop working outside your Wi-Fi.
 
 Edit `server/src/issues.js` and restart the server. The scan page and the app both use it.
 
+## Update the app on the website
+
+The server also hosts the app for browsers, at `/app`. After any change in `app/`, rebuild it:
+
+```powershell
+npm --prefix app run build:web
+```
+
+This refreshes `server/web`. Commit that folder with your change, then deploy the server.
+
 ## Build the real app (Android)
 
 This makes an installable app, so you no longer need Expo Go. Phone notifications
@@ -114,6 +124,8 @@ Play needs a one-time $25 registration.
 2. **Point the app at it**: in `app/eas.json`, add this inside `production`:
    `"env": { "EXPO_PUBLIC_API_URL": "https://example.com" }`
 3. **Build for the store** with `--profile production` instead of `preview`.
+4. **Turn on the home page's Android button**: set `ANDROID_APP_URL` in `server/fly.toml` to
+   the app's download or Google Play link, then deploy the server.
 
 Not built yet: password reset (needs an email service) and email verification.
 

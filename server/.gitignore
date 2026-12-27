@@ -1,3 +1,5 @@
 node_modules/
+# The built web app keeps some of its images in folders with this name.
+!web/**/node_modules/
 data/
 .env

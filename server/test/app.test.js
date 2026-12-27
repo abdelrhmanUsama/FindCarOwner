@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { openDb } from '../src/db.js';
+import { homePage } from '../src/pages.js';
 
 let base, server;
 const pushes = [];
@@ -41,6 +42,28 @@ async function ownerWithCar(email) {
   const { body: details } = await api('GET', `/cars/${id}`, token);
   return { token, id, code: details.scanUrl.split('/').pop(), details };
 }
+
+test('the home page opens', async () => {
+  const response = await fetch(base);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-security-policy'), /default-src 'none'/);
+  const page = await response.text();
+  assert.match(page, /href="\/app\/sign-in"/);
+  assert.match(page, /href="\/app\/sign-in\?mode=existing"/);
+  assert.match(page, /coming soon/);
+  assert.match(homePage('https://example.com/app.apk'), /href="https:\/\/example\.com\/app\.apk"/);
+});
+
+test('the web app and its files are served', async () => {
+  for (const path of ['/app', '/app/', '/app/sign-in?mode=existing', '/app/car/1']) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200, path);
+    const script = (await response.text()).match(/src="(\/app\/_expo\/[^"]+\.js)"/)?.[1];
+    assert.ok(script, `${path} loads the app`);
+    assert.equal((await fetch(base + script)).status, 200);
+  }
+  assert.equal((await fetch(`${base}/app/missing.js`)).status, 404);
+});
 
 test('scan, report, and the owner is notified', async () => {
   const { token, id, code, details } = await ownerWithCar('a@example.com');

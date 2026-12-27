@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 export type Alert = {
   id: number;
@@ -16,7 +17,11 @@ export type Owner = { name: string; email: string; phone: string };
 // During development the server runs on the same computer as Expo, so its
 // address is taken from there. Set EXPO_PUBLIC_API_URL for a real server.
 const devHost = Constants.expoConfig?.hostUri?.split(':')[0] ?? 'localhost';
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? `http://${devHost}:3000`;
+// The built web version is hosted by the server itself, so it always calls the address it came from.
+const API_URL =
+  Platform.OS === 'web' && !__DEV__
+    ? window.location.origin
+    : (process.env.EXPO_PUBLIC_API_URL ?? `http://${devHost}:3000`);
 
 export class ApiError extends Error {
   constructor(

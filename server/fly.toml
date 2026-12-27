@@ -6,6 +6,8 @@ primary_region = "fra" # Frankfurt, a short hop from Egypt
   PORT = "3000"
   # This address goes inside every QR code. Set your own domain before printing any.
   PUBLIC_URL = "https://find-car-owner.fly.dev"
+  # Link for the home page's "Get the Android app" button. Until it is set, the page says "coming soon".
+  # ANDROID_APP_URL = "https://play.google.com/store/apps/details?id=com.findthecarowner.app"
   DB_PATH = "/data/app.db"
   # Fly.io adds its own address after the visitor's, so two steps back is the visitor.
   TRUST_PROXY = "2"

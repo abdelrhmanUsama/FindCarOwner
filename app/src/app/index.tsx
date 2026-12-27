@@ -1,5 +1,5 @@
 import { router, Stack } from 'expo-router';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 
 import type { Home } from '@/api';
 import { pushAvailable, usePushAlerts } from '@/push';
@@ -60,7 +60,11 @@ export default function HomeScreen() {
       ))}
       {data && <Button title="Add a car" onPress={() => router.push('/add-car')} />}
       {data && data.cars.length > 0 && !pushAvailable && (
-        <Note>Phone notifications are off in this test version. New alerts appear here while the app is open.</Note>
+        <Note>
+          {Platform.OS === 'web'
+            ? 'New alerts appear here while this page is open. The website does not send phone notifications.'
+            : 'Phone notifications are off in this test version. New alerts appear here while the app is open.'}
+        </Note>
       )}
     </Screen>
   );

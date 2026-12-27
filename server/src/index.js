@@ -5,11 +5,16 @@ import { createApp } from './app.js';
 import { openDb } from './db.js';
 import { sendPush } from './push.js';
 
-const { PORT = '3000', DB_PATH = 'data/app.db', PUBLIC_URL = '', TRUST_PROXY = '0', NODE_ENV } = process.env;
+const { PORT = '3000', DB_PATH = 'data/app.db', PUBLIC_URL = '', TRUST_PROXY = '0', ANDROID_APP_URL = '', NODE_ENV } = process.env;
 
 // QR codes get printed, so a live server must never guess its own address.
 if (NODE_ENV === 'production' && !PUBLIC_URL.startsWith('https://')) {
   console.error('Set PUBLIC_URL to the https:// address of this server before running in production.');
+  process.exit(1);
+}
+
+if (ANDROID_APP_URL && !ANDROID_APP_URL.startsWith('https://')) {
+  console.error('ANDROID_APP_URL must start with https://.');
   process.exit(1);
 }
 
@@ -19,6 +24,7 @@ const app = createApp({
   sendPush,
   publicUrl: PUBLIC_URL.replace(/\/+$/, ''),
   trustProxy: Number(TRUST_PROXY),
+  androidAppUrl: ANDROID_APP_URL,
 });
 
 app.listen(Number(PORT), (error) => {

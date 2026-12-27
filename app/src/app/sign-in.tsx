@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { request } from '@/api';
@@ -6,7 +7,9 @@ import { Button, ErrorText, Field, Heading, Note, Screen } from '@/ui';
 
 export default function SignIn() {
   const { setToken } = useSession();
-  const [isNew, setIsNew] = useState(true);
+  // The home page's "Sign in" button opens /app/sign-in?mode=existing.
+  const { mode } = useLocalSearchParams<{ mode?: string }>();
+  const [isNew, setIsNew] = useState(mode !== 'existing');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
