@@ -42,6 +42,12 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, report
   const limiter = (limit, handler) =>
     rateLimit({ windowMs: 10 * 60 * 1000, limit, standardHeaders: true, legacyHeaders: false, handler });
 
+  // The host calls this to check that the server and its database work.
+  app.get('/health', (req, res) => {
+    db.prepare('SELECT 1').get();
+    res.send('ok');
+  });
+
   // ---------- Pages for the person who scans the QR code ----------
 
   app.use('/c', (req, res, next) => {

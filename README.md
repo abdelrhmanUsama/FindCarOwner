@@ -88,16 +88,28 @@ Play needs a one-time $25 registration.
 
 ## Go live
 
-1. **Host the server** at a permanent `https://` address, with a disk that is kept
-   between restarts. Settings:
+1. **Host the server** on Fly.io. The settings are in `server/fly.toml`, including the
+   permanent disk for the database. Before printing any QR codes, set `PUBLIC_URL` there
+   to your own domain: it goes inside every code, so changing it later breaks printed ones.
 
-   | Variable | Value |
-   | --- | --- |
-   | `NODE_ENV` | `production` |
-   | `PUBLIC_URL` | The server's address, such as `https://example.com`. It goes inside every QR code, so changing it later breaks printed ones. |
-   | `DB_PATH` | Database file on the permanent disk. Back it up. |
-   | `TRUST_PROXY` | Number of proxies in front of the server, usually `1`. Without it, all visitors share one report limit. |
-   | `PORT` | Set by most hosts. Default `3000`. |
+   First time only, after `fly auth login`:
+
+   ```powershell
+   fly apps create find-car-owner
+   ```
+
+   Now, and after every change to the server or scan page:
+
+   ```powershell
+   fly deploy ./server --ha=false
+   ```
+
+   `--ha=false` keeps it to one machine. The database is a file on one disk, so a second
+   machine would have separate data.
+
+   On another host, set `NODE_ENV=production`, `PUBLIC_URL`, `DB_PATH` (on a permanent
+   disk) and `TRUST_PROXY` (how many addresses the host adds for its own proxies; if it is
+   wrong, visitors share one report limit).
 
 2. **Point the app at it**: in `app/eas.json`, add this inside `production`:
    `"env": { "EXPO_PUBLIC_API_URL": "https://example.com" }`
