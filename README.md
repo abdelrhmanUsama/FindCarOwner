@@ -2,7 +2,7 @@
 
 A car owner registers a car and gets a QR code to print. Anyone who scans it can
 report a predefined issue, and the owner is alerted. The person scanning needs no
-app and never sees the owner's name, phone number or email.
+app and never sees the owner's name, phone number, address or email.
 
 | Folder | What it is |
 | --- | --- |
@@ -57,6 +57,20 @@ npm --prefix app run build:web
 ```
 
 This refreshes `server/web`. Commit that folder with your change, then deploy the server.
+
+## See the data (admin page)
+
+`/admin` lists owners, cars and alerts. It is view-only, and stays off until you set a
+password of at least 16 characters. Online, add it as a secret named `ADMIN_PASSWORD` in
+the Fly.io dashboard. Never write it in `fly.toml`: that file is on GitHub.
+
+On your computer, set it before starting the server:
+
+```powershell
+$env:ADMIN_PASSWORD = "choose-a-long-password"
+```
+
+Open the page and sign in with the user name `admin` and that password.
 
 ## Build the real app (Android)
 

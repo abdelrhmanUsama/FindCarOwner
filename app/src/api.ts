@@ -12,7 +12,7 @@ export type Alert = {
 export type Car = { id: number; make: string; model: string; color: string; plate: string };
 export type CarDetails = Car & { scanUrl: string; qrSvg: string; alerts: Alert[] };
 export type Home = { cars: Car[]; alerts: Alert[] };
-export type Owner = { name: string; email: string; phone: string };
+export type Owner = { name: string; email: string; phone: string; address: string };
 
 // During development the server runs on the same computer as Expo, so its
 // address is taken from there. Set EXPO_PUBLIC_API_URL for a real server.

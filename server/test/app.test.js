@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, test } from 'node:test';
 import { createApp } from '../src/app.js';
 import { openDb } from '../src/db.js';
@@ -15,6 +19,8 @@ before(async () => {
     publicUrl: 'https://cars.test',
     reportLimit: 8,
     authLimit: 100,
+    adminPassword: 'a long admin password',
+    adminLimit: 3,
   });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -33,7 +39,7 @@ async function api(method, path, token, body) {
 const report = (code, issue) =>
   fetch(`${base}/c/${code}`, { method: 'POST', body: new URLSearchParams({ issue }), redirect: 'manual' });
 
-const person = (email) => ({ name: 'Sara Private', phone: '555-0100', email, password: 'correct horse' });
+const person = (email) => ({ name: 'Sara Private', phone: '555-0100', address: '12 Hidden Street', email, password: 'correct horse' });
 const car = { make: 'Kia', model: '<b>Rio</b>', color: 'Red', plate: 'abc 123' };
 
 async function ownerWithCar(email) {
@@ -76,7 +82,7 @@ test('scan, report, and the owner is notified', async () => {
   const page = await (await fetch(`${base}/c/${code}`)).text();
   assert.match(page, /ABC 123/);
   assert.doesNotMatch(page, /<b>Rio/, 'car text is escaped');
-  assert.doesNotMatch(page, /Sara|555-0100|a@example/, 'owner details stay private');
+  assert.doesNotMatch(page, /Sara|555-0100|Hidden Street|a@example/, 'owner details stay private');
 
   const sent = await report(code, 'lights_on');
   assert.equal(sent.status, 303);
@@ -117,9 +123,27 @@ test('sign in, sign out, and bad input', async () => {
   assert.equal((await api('POST', '/register', null, person('E@example.com'))).status, 409);
   assert.equal((await api('POST', '/register', null, { ...person('f@example.com'), password: 'short' })).status, 400);
   assert.equal((await api('POST', '/login', null, { email: 'e@example.com', password: 'wrong' })).status, 401);
+  assert.equal((await api('POST', '/register', null, { ...person('f@example.com'), address: ' ' })).status, 400);
   const { body } = await api('POST', '/login', null, { email: 'e@example.com', password: 'correct horse' });
+  assert.equal((await api('GET', '/me', body.token)).body.address, '12 Hidden Street');
   assert.equal((await api('POST', '/logout', body.token)).status, 204);
   assert.equal((await api('GET', '/me', body.token)).status, 401);
+});
+
+test('a database from before addresses is upgraded without losing owners', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'fco-'));
+  const path = join(folder, 'old.db');
+  const old = new DatabaseSync(path);
+  old.exec(`CREATE TABLE owners (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+    INSERT INTO owners VALUES (1, 'Old Owner', 'old@example.com', '1', 'x', 1);`);
+  old.close();
+  for (let i = 0; i < 2; i++) {
+    const upgraded = openDb(path);
+    assert.deepEqual({ ...upgraded.prepare('SELECT name, address FROM owners').get() }, { name: 'Old Owner', address: '' });
+    upgraded.close();
+  }
+  rmSync(folder, { recursive: true });
 });
 
 test('deleting the account removes everything and disables the QR code', async () => {
@@ -127,6 +151,43 @@ test('deleting the account removes everything and disables the QR code', async (
   assert.equal((await api('DELETE', '/me', token)).status, 204);
   assert.equal((await fetch(`${base}/c/${code}`)).status, 404);
   assert.equal((await api('GET', '/me', token)).status, 401);
+});
+
+test('the admin page needs the password, and shows no secrets', async () => {
+  const { token, code } = await ownerWithCar('admin-test@example.com');
+  await report(code, 'leak');
+  const admin = (password, query = '') =>
+    fetch(`${base}/admin${query}`, {
+      headers: password ? { Authorization: `Basic ${Buffer.from(`admin:${password}`).toString('base64')}` } : {},
+    });
+
+  const refused = await admin();
+  assert.equal(refused.status, 401);
+  assert.match(refused.headers.get('www-authenticate'), /^Basic/);
+  assert.doesNotMatch(await refused.text(), /admin-test/);
+
+  const response = await admin('a long admin password');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  const page = await response.text();
+  assert.match(page, /admin-test@example\.com/);
+  assert.match(page, /Something is leaking/);
+  assert.doesNotMatch(page, /<b>Rio/, 'car text is escaped');
+  const { password_hash: hash } = db.prepare('SELECT password_hash FROM owners WHERE email = ?').get('admin-test@example.com');
+  assert.ok(!page.includes(hash) && !page.includes(token) && !page.includes(code));
+
+  assert.match(await (await admin('a long admin password', '?q=ADMIN-TEST')).text(), /admin-test@example\.com/);
+  assert.match(await (await admin('a long admin password', '?q=nobody-here')).text(), /No owners to show/);
+
+  for (let i = 0; i < 2; i++) assert.equal((await admin('wrong')).status, 401);
+  assert.equal((await admin('wrong')).status, 429, 'guessing is blocked');
+});
+
+test('without an admin password there is no admin page', async () => {
+  const other = createApp({ db, sendPush: async () => [] }).listen(0);
+  await new Promise((resolve) => other.once('listening', resolve));
+  assert.equal((await fetch(`http://127.0.0.1:${other.address().port}/admin`)).status, 404);
+  other.close();
 });
 
 test('too many reports from one person are blocked', async () => {

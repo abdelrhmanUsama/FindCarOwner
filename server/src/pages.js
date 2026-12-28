@@ -1,4 +1,4 @@
-import { ISSUES } from './issues.js';
+import { findIssue, ISSUES } from './issues.js';
 
 const escapeHtml = (text) =>
   String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,6 +39,10 @@ function layout(title, body) {
     font-weight: 700; text-decoration: none; }
   .button.main { background: #ffc629; border-color: #ffc629; }
   .button:focus-visible { outline: 3px solid #2f6fed; outline-offset: 2px; }
+  .item { padding: 14px 16px; margin-bottom: 10px; background: #fff; border: 1px solid #dcdfd8; border-radius: 10px;
+    overflow-wrap: anywhere; }
+  .item small { margin-top: 4px; }
+  input[type=search] { width: 100%; height: 52px; padding: 0 14px; border: 1px solid #8a9085; border-radius: 10px; font: inherit; }
   small { display: block; margin-top: 16px; color: #51564e; }
 </style>
 </head>
@@ -51,7 +55,7 @@ export const homePage = (androidAppUrl) =>
   layout(
     'Find The Car Owner',
     `<h1>Find The Car Owner</h1>
-    <p>Let people tell you when something is wrong with your parked car, without sharing your phone number.</p>
+    <p>Let people tell you when something is wrong with your parked car, without sharing your phone number or address.</p>
     <a class="button main" href="/app/sign-in">Create account</a>
     <a class="button" href="/app/sign-in?mode=existing">Sign in</a>
     ${androidAppUrl ? `<a class="button" href="${escapeHtml(androidAppUrl)}">Get the Android app</a>` : '<small>Android app coming soon.</small>'}
@@ -62,7 +66,7 @@ export const homePage = (androidAppUrl) =>
       <li>The owner gets an alert.</li>
     </ol>
     <h2>Private for everyone</h2>
-    <p>The person scanning needs no app and no account. They never see the owner’s name, phone number or email.</p>
+    <p>The person scanning needs no app and no account. They never see the owner’s name, phone number, address or email.</p>
     <h2>Want to report a problem?</h2>
     <p>Scan the QR code on the car with your phone’s camera.</p>`,
   );
@@ -83,6 +87,33 @@ export function scanPage(car) {
       <button>Notify owner</button>
     </form>
     <small>If someone is in danger, call emergency services first. The owner may not see this right away.</small>`,
+  );
+}
+
+const formatTime = (time) =>
+  new Date(time).toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'medium', timeStyle: 'short' });
+
+/** Private: this page shows owners' personal details. Only admin.js may use it. */
+export function adminPage({ search, totals, owners, alerts, maxOwners }) {
+  const ownerItems = owners.map(
+    (owner) => `<div class="item"><strong>${escapeHtml(owner.name)}</strong>
+      <small>${escapeHtml(owner.phone)}<br>${escapeHtml(owner.email)}<br>${escapeHtml(owner.address || 'No address')}<br>Joined ${formatTime(owner.createdAt)}</small>
+      ${owner.cars.map((car) => `<small>${escapeHtml(`${car.color} ${car.make} ${car.model}, ${car.plate}`)} (alerts: ${car.alertCount})</small>`).join('') || '<small>No cars yet</small>'}</div>`,
+  );
+  const alertItems = alerts.map(
+    (alert) => `<div class="item"><strong>${escapeHtml(findIssue(alert.issue)?.label ?? alert.issue)}</strong>
+      <small>${escapeHtml(`${alert.make} ${alert.model}, ${alert.plate}`)}<br>${formatTime(alert.createdAt)}, ${alert.seenAt ? 'seen' : 'not seen yet'}</small></div>`,
+  );
+  return layout(
+    'Admin',
+    `<h1>Admin</h1>
+    <p>Owners: ${totals.owners}. Cars: ${totals.cars}. Alerts: ${totals.alerts}. Times are Cairo time.</p>
+    <form><input type="search" name="q" value="${escapeHtml(search)}" aria-label="Search owners" placeholder="Name, email, phone, address or plate">
+    <button>Search owners</button></form>
+    <h2>${search ? 'Owners found' : 'Newest owners'}</h2>
+    ${ownerItems.join('') || '<p>No owners to show.</p>'}
+    ${owners.length === maxOwners ? `<p>Only the newest ${maxOwners} are shown. Search to find others.</p>` : ''}
+    ${search ? '<a class="button" href="/admin">Show everyone</a>' : `<h2>Latest alerts</h2>${alertItems.join('') || '<p>No alerts yet.</p>'}`}`,
   );
 }
 

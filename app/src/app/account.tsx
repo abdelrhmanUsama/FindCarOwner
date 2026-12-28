@@ -33,6 +33,7 @@ export default function Account() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{owner.name}</Text>
           <Note>{owner.phone}</Note>
+          {!!owner.address && <Note>{owner.address}</Note>}
           <Note>{owner.email}</Note>
         </View>
       )}

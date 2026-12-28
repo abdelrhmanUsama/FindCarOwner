@@ -12,6 +12,7 @@ export default function SignIn() {
   const [isNew, setIsNew] = useState(mode !== 'existing');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -25,7 +26,7 @@ export default function SignIn() {
         null,
         'POST',
         isNew ? '/register' : '/login',
-        isNew ? { name, phone, email, password } : { email, password },
+        isNew ? { name, phone, address, email, password } : { email, password },
       );
       await setToken(token);
     } catch (e) {
@@ -37,11 +38,12 @@ export default function SignIn() {
   return (
     <Screen>
       <Heading>{isNew ? 'Create your account' : 'Sign in'}</Heading>
-      {isNew && <Note>People who scan your QR code never see your name, phone number or email.</Note>}
+      {isNew && <Note>People who scan your QR code never see your name, phone number, address or email.</Note>}
       {isNew && (
         <>
           <Field label="Name" value={name} onChangeText={setName} autoComplete="name" />
           <Field label="Phone number" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" />
+          <Field label="Address" value={address} onChangeText={setAddress} autoComplete="street-address" maxLength={200} />
         </>
       )}
       <Field

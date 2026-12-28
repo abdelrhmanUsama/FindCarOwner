@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import QRCode from 'qrcode';
+import { adminRouter } from './admin.js';
 import { checkPassword, hashPassword, hashToken, newCarCode, newToken } from './auth.js';
 import { findIssue } from './issues.js';
 import { homePage, messagePage, scanPage } from './pages.js';
@@ -39,7 +40,7 @@ function readPassword(body) {
  * @param publicUrl address put inside QR codes, e.g. https://example.com.
  *   When empty (local development) the address of the request is used.
  */
-export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androidAppUrl = '', reportLimit = 10, authLimit = 20 }) {
+export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androidAppUrl = '', adminPassword = '', reportLimit = 10, authLimit = 20, adminLimit = 10 }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', trustProxy);
@@ -68,6 +69,20 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androi
   app.get('/', pageHeaders, (req, res) => res.send(homePage(androidAppUrl)));
 
   app.use('/c', pageHeaders);
+
+  // ---------- Private admin page. Without a password it does not exist. ----------
+
+  if (adminPassword) {
+    const adminLimiter = rateLimit({
+      windowMs: 10 * 60 * 1000,
+      limit: adminLimit,
+      skipSuccessfulRequests: true, // only wrong passwords count
+      legacyHeaders: false,
+      handler: (req, res) =>
+        res.status(429).send(messagePage('Too many attempts', 'Please wait 10 minutes and try again.')),
+    });
+    app.use('/admin', pageHeaders, adminRouter({ db, password: adminPassword, limiter: adminLimiter }));
+  }
 
   // ---------- The owner's app in the browser ----------
 
@@ -176,6 +191,7 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androi
   api.post('/register', authLimiter, async (req, res) => {
     const name = readText(req.body, 'name', 'Name');
     const phone = readText(req.body, 'phone', 'Phone number', 30);
+    const address = readText(req.body, 'address', 'Address', 200);
     const email = readText(req.body, 'email', 'Email', 200).toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'Enter a valid email address.');
     const passwordHash = await hashPassword(readPassword(req.body));
@@ -183,8 +199,8 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androi
       throw new HttpError(409, 'An account with this email already exists. Sign in instead.');
     }
     const { lastInsertRowid } = db
-      .prepare('INSERT INTO owners (name, email, phone, password_hash, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(name, email, phone, passwordHash, Date.now());
+      .prepare('INSERT INTO owners (name, email, phone, address, password_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(name, email, phone, address, passwordHash, Date.now());
     res.status(201).json(startSession(lastInsertRowid));
   });
 
@@ -221,7 +237,7 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androi
   });
 
   api.get('/me', (req, res) =>
-    res.json(db.prepare('SELECT name, email, phone FROM owners WHERE id = ?').get(req.session.owner_id)),
+    res.json(db.prepare('SELECT name, email, phone, address FROM owners WHERE id = ?').get(req.session.owner_id)),
   );
 
   api.delete('/me', (req, res) => {

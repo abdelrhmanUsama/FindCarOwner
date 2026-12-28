@@ -7,7 +7,7 @@ tire, being towed...), and the owner is alerted in the app.
 Two rules shape the design:
 
 - The person scanning needs no app and no account.
-- They never see the owner's name, phone number or email.
+- They never see the owner's name, phone number, address or email.
 
 `README.md` has the run, build and go-live steps. Keep it up to date when those change.
 
@@ -32,15 +32,15 @@ Update this section as things change.
 | Phone notifications | Written; not tested. Needs a real build and Firebase |
 | Code on GitHub | https://github.com/abdelrhmanUsama/FindCarOwner, branch `main` |
 | Server on Fly.io | Deployed from the Fly.io website; https://find-car-owner.fly.dev answers. One machine and the `data` volume: not confirmed |
-| Home page (`/`) and the app in the browser (`/app`) | Written; tested in Chrome on the PC; not deployed yet |
+| Home page (`/`) and the app in the browser (`/app`) | Written; tested in Chrome on the PC; both load on the live site |
+| Private admin page (`/admin`, view only) | Written and tested on the PC; not deployed yet. Needs the `ADMIN_PASSWORD` secret on Fly.io |
 | "Get the Android app" button | Written; shows "coming soon" until `ANDROID_APP_URL` is set in `server/fly.toml` |
 | Android build (EAS) | Never run. No Expo project ID in `app.json` yet |
 | iPhone | Never tested |
 
 ### Next steps, in order
 
-1. Deploy the home page and web app (see "Hosting"). Check that `https://find-car-owner.fly.dev/health`
-   shows `ok`, and that Fly.io has one machine and one volume named `data`.
+1. Deploy the admin page (see "Hosting") and set `ADMIN_PASSWORD`. Check that Fly.io has one machine and one volume named `data`.
 2. Buy a domain, connect it to Fly.io, and set it as `PUBLIC_URL` in `server/fly.toml`.
    Do this **before any QR code is printed**.
 3. Put the online address in `app/eas.json` (the `production` profile has none yet), and
@@ -52,6 +52,7 @@ Update this section as things change.
 
 ### Known gaps
 
+- Owners can't edit their details. Accounts made before the address was added have none.
 - No password reset (needs an email service) and no email verification.
 - The owner said they had "some enhancements" in mind. Only the keyboard one was named.
 
@@ -75,7 +76,8 @@ server/                 API, database and scan page: Node 22, Express 5, plain J
   src/app.js            All routes
   src/db.js             Database tables (created on start)
   src/issues.js         The predefined issues; the only place to edit them
-  src/pages.js          HTML of the home page and scan page
+  src/pages.js          HTML of the home, scan and admin pages
+  src/admin.js          The private admin page: password check and what it reads
   src/auth.js  src/push.js
   web/                  The app built for browsers. Generated and committed; never edit by hand
   test/app.test.js      Tests
@@ -105,6 +107,9 @@ for app changes.
   `PUBLIC_URL` (local use) it holds the PC's address, so it only works on that Wi-Fi.
 - **App in the browser:** the server hosts `server/web` at `/app` (`baseUrl` in `app.json`). It
   always calls the address it was opened from, and has no phone notifications.
+- **Admin page:** `/admin` asks for user name `admin` and `ADMIN_PASSWORD` (16 characters or
+  more). Without it, the page does not exist. It is read-only; adding actions needs CSRF
+  protection, because browsers send this sign-in automatically.
 - **Scan page:** `GET /c/:code` shows the issues and `POST /c/:code` saves a report. It uses
   no JavaScript and has a strict Content-Security-Policy.
 - **Repeats and limits:** the same issue for the same car within 5 minutes doesn't alert
@@ -114,7 +119,7 @@ for app changes.
   `cars`, `alerts`. Deleting an owner deletes everything linked to them.
 - **Database changes:** tables use `CREATE TABLE IF NOT EXISTS`, so editing a column in
   `db.js` does **not** change an existing database. Once live, a changed column needs a
-  migration.
+  migration. `owners.address` is the example: `openDb` adds it to older databases.
 
 ## Hosting
 
@@ -159,6 +164,7 @@ fly deploy ./server --ha=false
 - For any work in `app/`, read `app/AGENTS.md` first. Expo changes often: look things up
   with `npx @expo/agent-cli docs:search`, and add packages with
   `npx @expo/agent-cli install`, both run from `app/`.
+- Never put `ADMIN_PASSWORD` in `fly.toml` or any committed file. It is a Fly.io secret.
 - Never commit `server/data/`, `.env` files, or the Firebase service account key.
 - Never let the scan page or its responses reveal the owner's personal details.
 - Tests must not touch `server/data/app.db`. Set `DB_PATH` to a temporary file.

@@ -11,6 +11,7 @@ export function openDb(path) {
       name          TEXT NOT NULL,
       email         TEXT NOT NULL UNIQUE,
       phone         TEXT NOT NULL,
+      address       TEXT NOT NULL DEFAULT '',
       password_hash TEXT NOT NULL,
       created_at    INTEGER NOT NULL
     );
@@ -47,5 +48,11 @@ export function openDb(path) {
     CREATE INDEX IF NOT EXISTS cars_owner ON cars(owner_id);
     CREATE INDEX IF NOT EXISTS alerts_car ON alerts(car_id, created_at);
   `);
+
+  // Databases made before the address was added. Existing owners keep an empty address.
+  const ownerColumns = db.prepare('PRAGMA table_info(owners)').all().map((column) => column.name);
+  if (!ownerColumns.includes('address')) {
+    db.exec("ALTER TABLE owners ADD COLUMN address TEXT NOT NULL DEFAULT ''");
+  }
   return db;
 }
