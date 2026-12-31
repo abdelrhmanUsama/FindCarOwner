@@ -37,10 +37,10 @@ function Navigator() {
         contentStyle: { backgroundColor: colors.background },
       }}>
       <Stack.Protected guard={!!token}>
-        <Stack.Screen name="index" options={{ title: 'My cars' }} />
+        {/* The (tabs) group holds Home, My Cars and Account under one bottom tab bar. */}
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="add-car" options={{ title: 'Add a car' }} />
         <Stack.Screen name="car/[id]" options={{ title: 'Car' }} />
-        <Stack.Screen name="account" options={{ title: 'Account' }} />
       </Stack.Protected>
       <Stack.Protected guard={!token}>
         <Stack.Screen name="sign-in" options={{ title: 'Find The Car Owner' }} />

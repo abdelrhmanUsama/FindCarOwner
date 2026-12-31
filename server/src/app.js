@@ -240,6 +240,18 @@ export function createApp({ db, sendPush, publicUrl = '', trustProxy = 0, androi
     res.json(db.prepare('SELECT name, email, phone, address FROM owners WHERE id = ?').get(req.session.owner_id)),
   );
 
+  // Change the owner's own details. Email stays fixed (changing it is sensitive and
+  // would need a verification step we have not built yet).
+  api.put('/me', (req, res) => {
+    const name = readText(req.body, 'name', 'Name');
+    const phone = readText(req.body, 'phone', 'Phone number', 30);
+    const address = readText(req.body, 'address', 'Address', 200);
+    db.prepare('UPDATE owners SET name = ?, phone = ?, address = ? WHERE id = ?').run(
+      name, phone, address, req.session.owner_id,
+    );
+    res.sendStatus(204);
+  });
+
   api.delete('/me', (req, res) => {
     db.prepare('DELETE FROM owners WHERE id = ?').run(req.session.owner_id);
     res.sendStatus(204);

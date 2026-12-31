@@ -130,6 +130,23 @@ test('sign in, sign out, and bad input', async () => {
   assert.equal((await api('GET', '/me', body.token)).status, 401);
 });
 
+test('owners can edit their own details, but not their email', async () => {
+  const { token } = await ownerWithCar('edit@example.com');
+  assert.equal(
+    (await api('PUT', '/me', token, { name: 'New Name', phone: '0555-9', address: 'New Street 22' })).status,
+    204,
+  );
+  const me = (await api('GET', '/me', token)).body;
+  assert.equal(me.name, 'New Name');
+  assert.equal(me.phone, '0555-9');
+  assert.equal(me.address, 'New Street 22');
+  assert.equal(me.email, 'edit@example.com', 'email is not changed');
+  // Required fields are enforced.
+  assert.equal((await api('PUT', '/me', token, { name: '', phone: '0555', address: 'x' })).status, 400);
+  // Sign-in still works after the change.
+  assert.equal((await api('POST', '/login', null, { email: 'edit@example.com', password: 'correct horse' })).status, 200);
+});
+
 test('a database from before addresses is upgraded without losing owners', () => {
   const folder = mkdtempSync(join(tmpdir(), 'fco-'));
   const path = join(folder, 'old.db');
